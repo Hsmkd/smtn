@@ -1,0 +1,77 @@
+# ============================================================
+# SMTN — Configuration Environnement
+# URL : http://smtn.weslatech.net
+# Généré le : 2026-06-14
+# ============================================================
+
+# Serveur
+PORT=5000
+NODE_ENV=production
+
+# ============================================================
+# MySQL — cPanel Credentials
+# Database : tare6139_smtn
+# ============================================================
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=tare6139_smtn
+DB_USER=tare6139_weslatech
+DB_PASSWORD=M@ssil2020
+
+# ============================================================
+# JWT Authentication
+# ============================================================
+JWT_SECRET=smtn_secure_key_2026_weslatech_abcdefghijklmnopqrstuvwxyz
+JWT_EXPIRES_IN=7d
+
+# ============================================================
+# URLs Application
+# ============================================================
+FRONTEND_URL=http://smtn.weslatech.net
+ADMIN_URL=http://smtn.weslatech.net/admin
+API_URL=http://smtn.weslatech.net/api
+
+# ============================================================
+# API Paiement Algérie (SATIM / EDAHABIA)
+# À configurer après ouverture compte marchand
+# ============================================================
+# SATIM_API_KEY=votre_cle_satim
+# SATIM_API_URL=https://api.satim.dz
+# SATIM_MERCHANT_ID=votre_merchant_id
+
+# ============================================================
+# SMS API (Djezzy / Ooredoo / Mobilis)
+# À configurer après souscription
+# ============================================================
+# SMS_API_KEY=votre_cle_sms
+# SMS_API_URL=https://api.sms.dz
+# SMS_SENDER_NAME=SMTN
+
+# ============================================================
+# Email SMTP
+# À configurer avec votre hébergeur
+# ============================================================
+# SMTP_HOST=mail.weslatech.net
+# SMTP_PORT=587
+# SMTP_USER=noreply@smtn.weslatech.net
+# SMTP_PASSWORD=votre_mot_de_passe_smtp
+# SMTP_SECURE=true
+
+# ============================================================
+# Firebase Cloud Messaging (Notifications Push)
+# À configurer après création projet Firebase
+# ============================================================
+# FCM_SERVER_KEY=votre_cle_firebase
+# FCM_SENDER_ID=votre_sender_id
+
+# ============================================================
+# Upload & Fichiers
+# ============================================================
+UPLOAD_PATH=/home/tare6139/smtn-api/uploads
+MAX_FILE_SIZE=10485760
+
+# ============================================================
+# Logging
+# ============================================================
+LOG_LEVEL=info
+LOG_FILE=/home/tare6139/smtn-api/logs/app.log

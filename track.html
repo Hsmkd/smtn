@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="assets/fav.png" type="image/png" />
+  <title>SMTN — Suivre mon colis</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Inter', sans-serif; background: #f8fafc; color: #0f172a; min-height: 100vh; display: flex; flex-direction: column; }
+    header { background: linear-gradient(135deg, #0c1222, #1a2332); color: #fff; padding: 1.25rem 2rem; display: flex; align-items: center; justify-content: space-between; }
+    header .logo { display: flex; align-items: center; gap: 0.75rem; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 1.25rem; }
+    header .logo svg { width: 2rem; height: 2rem; }
+    header a { color: #94a3b8; text-decoration: none; font-size: 0.875rem; }
+    header a:hover { color: #fff; }
+    main { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 3rem 1rem; }
+    .search-box { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 2rem; max-width: 480px; width: 100%; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+    .search-box h1 { font-family: 'Space Grotesk', sans-serif; font-size: 1.5rem; margin-bottom: 0.5rem; }
+    .search-box p { color: #64748b; font-size: 0.875rem; margin-bottom: 1.5rem; }
+    .search-box .input-row { display: flex; gap: 0.5rem; }
+    .search-box input { flex: 1; padding: 0.75rem 1rem; border: 2px solid #e2e8f0; border-radius: 0.5rem; font-size: 0.9rem; outline: none; font-family: inherit; transition: border-color 0.15s; }
+    .search-box input:focus { border-color: #3B82F6; }
+    .search-box button { padding: 0.75rem 1.5rem; background: #3B82F6; color: #fff; border: none; border-radius: 0.5rem; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: background 0.15s; font-family: inherit; white-space: nowrap; }
+    .search-box button:hover { background: #2563eb; }
+    .search-box button:disabled { opacity: 0.5; cursor: not-allowed; }
+    #tracking-result { margin-top: 2rem; max-width: 600px; width: 100%; }
+    .result-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1.5rem; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+    .result-card .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .result-card .header h2 { font-family: 'Space Grotesk', sans-serif; font-size: 1.1rem; }
+    .result-card .header .badge { padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; }
+    .badge.pending { background: #fef3c7; color: #92400e; }
+    .badge.picked_up, .badge.assigned { background: #dbeafe; color: #1e40af; }
+    .badge.in_transit { background: #e0e7ff; color: #3730a3; }
+    .badge.out_for_delivery { background: #fce7f3; color: #9d174d; }
+    .badge.delivered { background: #d1fae5; color: #065f46; }
+    .badge.failed { background: #fee2e2; color: #991b1b; }
+    .badge.returned { background: #f3f4f6; color: #374151; }
+    .result-card .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; font-size: 0.85rem; }
+    .result-card .info-grid .label { color: #64748b; font-size: 0.75rem; }
+    .result-card .info-grid .value { font-weight: 500; }
+    .result-card hr { border: none; border-top: 1px solid #e2e8f0; margin: 1rem 0; }
+    .status-timeline { margin-top: 1rem; }
+    .status-timeline h3 { font-size: 0.9rem; margin-bottom: 0.75rem; }
+    .timeline-item { display: flex; gap: 0.75rem; padding-bottom: 1rem; position: relative; }
+    .timeline-item:not(:last-child)::before { content: ''; position: absolute; left: 0.5rem; top: 1.25rem; bottom: 0; width: 2px; background: #e2e8f0; }
+    .timeline-dot { width: 1rem; height: 1rem; border-radius: 50%; background: #e2e8f0; flex-shrink: 0; margin-top: 0.125rem; }
+    .timeline-dot.active { background: #3B82F6; }
+    .timeline-dot.done { background: #10b981; }
+    .timeline-content .tl-title { font-size: 0.8rem; font-weight: 500; }
+    .timeline-content .tl-time { font-size: 0.7rem; color: #64748b; }
+    .error-box { background: #fee2e2; color: #991b1b; border-radius: 0.5rem; padding: 1rem; font-size: 0.85rem; text-align: center; }
+
+    .fleet-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1.25rem; margin-bottom: 1rem; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+    .fleet-card .fleet-header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; }
+    .fleet-card .fleet-header .fleet-icon { background: #e0e7ff; color: #3730a3; border-radius: 50%; width: 2.5rem; height: 2.5rem; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; }
+    .fleet-card .fleet-header h3 { font-size: 1rem; }
+    .fleet-card .fleet-header span { font-size: 0.8rem; color: #64748b; }
+    .progress-bar { height: 8px; background: #e2e8f0; border-radius: 9999px; overflow: hidden; margin: 0.75rem 0; }
+    .progress-bar .fill { height: 100%; background: linear-gradient(90deg, #3B82F6, #22C55E); border-radius: 9999px; transition: width 0.5s ease; }
+    .timeline-done { width: 1rem; height: 1rem; border-radius: 50%; background: #10b981; flex-shrink: 0; margin-top: 0.125rem; }
+    .stop-list { margin-top: 0.75rem; }
+    .stop-item { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid #f1f5f9; font-size: 0.85rem; }
+    .stop-item:last-child { border-bottom: none; }
+    .stop-item .stop-num { width: 1.5rem; height: 1.5rem; border-radius: 50%; background: #e2e8f0; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 700; flex-shrink: 0; }
+    .stop-item .stop-num.active { background: #3B82F6; color: #fff; }
+    .stop-item .stop-num.done { background: #10b981; color: #fff; }
+    .stop-item .stop-num.skipped { background: #94A3B8; color: #fff; }
+    .stop-item .stop-info { flex: 1; }
+    .stop-item .stop-info .name { font-weight: 500; }
+    .stop-item .stop-info .addr { font-size: 0.75rem; color: #64748b; }
+    .stop-item .stop-status { font-size: 0.7rem; padding: 0.125rem 0.5rem; border-radius: 9999px; }
+    .stop-item .stop-status.done { background: #d1fae5; color: #065f46; }
+    .stop-item .stop-status.active { background: #dbeafe; color: #1e40af; }
+    .stop-item .stop-status.pending { background: #f1f5f9; color: #475569; }
+    .stop-item .stop-status.skipped { background: #f3f4f6; color: #6b7280; }
+
+    #tracking-map { margin-top: 1rem; height: 300px; border-radius: 0.75rem; border: 1px solid #e2e8f0; overflow: hidden; display: none; }
+    footer { background: #0c1222; color: #94a3b8; text-align: center; padding: 1.5rem; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 32 32" fill="none"><path d="M4 16L12 8L20 16L12 24L4 16Z" fill="#F97316"/><path d="M12 8L20 0L28 8L20 16L12 8Z" fill="#3B82F6" opacity="0.7"/></svg>
+      SMTN
+    </div>
+    <a href="/ai-track/">Accueil</a>
+  </header>
+  <main>
+    <div class="search-box">
+      <h1>Suivre mon colis</h1>
+      <p>Entrez votre numéro de suivi pour voir l'état de votre colis</p>
+      <div class="input-row">
+        <input id="tracking-input" type="text" placeholder="Ex: SM-ABC123" autofocus>
+        <button id="track-btn" onclick="trackParcel()">Suivre</button>
+      </div>
+    </div>
+    <div id="tracking-result"></div>
+  </main>
+  <footer id="footer">&copy; 2026 SMTN. Tous droits réservés.</footer>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <script>
+    (function() {
+      var isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname === '';
+      window.API_URL = window.API_URL || (isLocal ? 'http://localhost:5000/api' : '/api');
+    })();
+    const API = (window.API_URL || '/api').replace(/\/+$/, '');
+
+    async function loadSettings() {
+      try {
+        const r = await fetch(`${API}/settings/public`);
+        if (!r.ok) return;
+        const s = await r.json();
+        if (s.seo?.title) document.title = s.seo.title + ' — Suivre mon colis';
+        if (s.company?.name) {
+          document.querySelector('header .logo').innerHTML = document.querySelector('header .logo').innerHTML.replace('SMTN', s.company.name);
+          document.getElementById('footer').textContent = document.getElementById('footer').textContent.replace('SMTN', s.company.name);
+        }
+        if (s.appearance?.logo) {
+          const logoHtml = `<img src="${API.replace('/api','')}${s.appearance.logo}" alt="${s.company?.name||'Logo'}" style="height:2rem;width:auto;">`;
+          const logoEl = document.querySelector('header .logo');
+          const svg = logoEl.querySelector('svg');
+          if (svg) svg.outerHTML = logoHtml;
+        }
+        if (s.appearance?.favicon) {
+          let el = document.querySelector('link[rel="icon"]');
+          if (!el) { el = document.createElement('link'); el.rel = 'icon'; document.head.appendChild(el); }
+          el.href = API.replace('/api','') + s.appearance.favicon;
+        }
+      } catch {}
+    }
+    loadSettings();
+
+    let trackingMap = null;
+    let trackingSocket = null;
+    let currentTrackingNumber = null;
+    let vehicleMarker = null;
+    let vehicleLocation = null;
+
+    function getQueryParam(name) {
+      const params = new URLSearchParams(window.location.search);
+      return params.get(name) || '';
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const tn = getQueryParam('tracking') || getQueryParam('tn');
+      if (tn) {
+        document.getElementById('tracking-input').value = tn;
+        trackParcel();
+      }
+      document.getElementById('tracking-input').addEventListener('keydown', e => {
+        if (e.key === 'Enter') trackParcel();
+      });
+    });
+
+    async function trackParcel() {
+      const tn = document.getElementById('tracking-input').value.trim();
+      const btn = document.getElementById('track-btn');
+      const result = document.getElementById('tracking-result');
+      if (!tn) { result.innerHTML = '<div class="error-box">Veuillez entrer un numéro de suivi</div>'; return; }
+      btn.disabled = true; btn.textContent = 'Recherche...';
+      try {
+        const res = await fetch(`${API}/track/${encodeURIComponent(tn)}`);
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.message || 'Colis non trouvé');
+
+        currentTrackingNumber = tn;
+        const s = d.status;
+        const sl = d.statusLabel || s;
+        const v = d.vehicle;
+
+        const stepOrder = ['brouillon','en_ramassage','reception','en_hub','dispatch','en_cours_livraison','delivered','livre'];
+        const stepLabels = ['En attente','Ramassage','Hub','Tri','Dispatch','Livraison','Livré','Livré'];
+        const stepIcons = ['📦','🚚','🏢','📋','🚛','🚚','✅','✅'];
+        const currentStep = stepOrder.indexOf(s);
+        const progressPct = currentStep >= 0 ? Math.round((currentStep / (stepOrder.length-1)) * 100) : 0;
+
+        let locationHtml = '';
+        if (d.vehicle && d.vehicle.currentLat && d.vehicle.currentLng) {
+          vehicleLocation = { lat: d.vehicle.currentLat, lng: d.vehicle.currentLng };
+          locationHtml = `<div style="font-size:0.8rem;color:#64748b;margin-bottom:0.5rem;">📍 Dernière position: ${parseFloat(d.vehicle.currentLat).toFixed(4)}, ${parseFloat(d.vehicle.currentLng).toFixed(4)}</div>`;
+        }
+
+        result.innerHTML = `
+          <div class="result-card">
+            <div class="header">
+              <h2>${d.trackingNumber}</h2>
+              <span class="badge ${s}">${sl}</span>
+            </div>
+            ${d.productType ? `<div style="text-align:center;font-size:0.8rem;color:#64748b;margin-bottom:0.5rem;">Type: ${d.productType}</div>` : ''}
+            <div style="margin:1rem 0;">
+              <div style="display:flex;justify-content:space-between;font-size:0.7rem;color:#64748b;margin-bottom:0.25rem;">
+                <span>${stepLabels[0]}</span><span>${stepLabels[stepLabels.length-1]}</span>
+              </div>
+              <div class="progress-bar"><div class="fill" style="width:${progressPct}%"></div></div>
+              <div style="display:flex;justify-content:space-between;margin-top:0.25rem;">
+                ${stepLabels.map((l, i) => `<span style="font-size:0.65rem;color:${i <= currentStep ? '#3B82F6' : '#94A3B8'};text-align:center;flex:1;">${i <= currentStep ? '●' : '○'}</span>`).join('')}
+              </div>
+              <div style="display:flex;justify-content:space-between;margin-top:0.125rem;">
+                ${stepLabels.map((l, i) => `<span style="font-size:0.55rem;color:#94A3B8;text-align:center;flex:1;">${l}</span>`).join('')}
+              </div>
+            </div>
+            ${v ? `
+            <hr>
+            <div class="fleet-card" style="margin-bottom:0;">
+              <div class="fleet-header">
+                <div class="fleet-icon">🚛</div>
+                <div><h3>${v.immatriculation || 'Véhicule'}</h3><span>${v.driverName ? 'Chauffeur: ' + v.driverName : ''}</span></div>
+              </div>
+              ${locationHtml}
+              ${d.etaDelivery ? `<div style="font-size:0.85rem;"><strong>⏱️ ETA:</strong> ${new Date(d.etaDelivery).toLocaleString('fr-FR')}</div>` : ''}
+            </div>` : ''}
+            <hr>
+            <div class="status-timeline"><h3>📋 Historique</h3>
+              ${d.history && d.history.length ? d.history.map(h => `
+              <div class="timeline-item">
+                <div class="timeline-done done"></div>
+                <div class="timeline-content">
+                  <div class="tl-title">${h.status}</div>
+                  <div class="tl-time">${new Date(h.time).toLocaleString('fr-FR')}</div>
+                  ${h.location ? `<div style="font-size:0.75rem;color:#64748b;">📍 ${h.location}</div>` : ''}
+                  ${h.notes ? `<div style="font-size:0.75rem;color:#64748b;">${h.notes}</div>` : ''}
+                </div>
+              </div>`).join('') : '<div style="font-size:0.8rem;color:#94A3B8;text-align:center;">Aucun historique disponible</div>'}
+            </div>
+            ${v && v.currentLat ? `<div id="tracking-map" style="display:block;"></div>` : ''}
+          </div>`;
+
+        if (v && v.currentLat) {
+          const fleetData = { vehicle: v, currentStop: d.currentStop, stops: d.stops || [], totalStops: d.totalStops || 0, progress: d.progress || 0 };
+          if (d.currentStop) initTrackingMap(fleetData);
+          connectTrackingSocket(tn);
+        }
+        pollingTimer = setInterval(() => { if (currentTrackingNumber) trackParcel(); }, 30000);
+      } catch (e) {
+        result.innerHTML = `<div class="error-box">${e.message}</div>`;
+      }
+      btn.disabled = false; btn.textContent = 'Suivre';
+    }
+
+    let pollingTimer = null;
+
+    function haversineKm(lat1, lng1, lat2, lng2) {
+      const R = 6371; const dLat = (lat2 - lat1) * Math.PI / 180, dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    }
+
+    function initTrackingMap(fleetData) {
+      const container = document.getElementById('tracking-map');
+      if (!container || trackingMap) return;
+      trackingMap = L.map(container, { attributionControl: false }).setView([36.7538, 3.0588], 10);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(trackingMap);
+      const bounds = [];
+      const latlngs = [];
+
+      fleetData.stops.forEach(s => {
+        if (!s.lat || !s.lng) return;
+        const lat = parseFloat(s.lat), lng = parseFloat(s.lng);
+        if (isNaN(lat) || isNaN(lng)) return;
+        bounds.push([lat, lng]); latlngs.push([lat, lng]);
+        const isCurrent = fleetData.currentStop && s.id === fleetData.currentStop.id;
+        const isParcelStop = fleetData.currentStop && fleetData.currentStop.id === s.id;
+        const color = s.status === 'completed' || s.status === 'skipped' ? '#22C55E' : isCurrent ? '#3B82F6' : '#94A3B8';
+        const iconSize = isCurrent ? 34 : 28;
+        const icon = L.divIcon({
+          className: '',
+          html: `<div style="background:${color};color:#fff;border-radius:50%;width:${iconSize}px;height:${iconSize}px;display:flex;align-items:center;justify-content:center;font-size:0.75rem;font-weight:700;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.2);">${s.orderIndex}</div>`,
+          iconSize: [iconSize, iconSize], iconAnchor: [iconSize/2, iconSize/2],
+        });
+        let popupHtml = `<strong>${s.orderIndex}. ${s.label}</strong><br>${s.address || ''}`;
+        if (s.phone) popupHtml += `<br>📞 ${s.phone}`;
+        if (isCurrent) popupHtml += `<br><strong style="color:#3B82F6;">📍 Arrêt actuel — Votre colis est ici</strong>`;
+        if (vehicleLocation && vehicleLocation.lat && s.status === 'pending') {
+          const dist = haversineKm(parseFloat(vehicleLocation.lat), parseFloat(vehicleLocation.lng), lat, lng);
+          popupHtml += `<br>📏 Distance: ${dist.toFixed(1)} km`;
+        }
+        L.marker([lat, lng], { icon }).addTo(trackingMap).bindPopup(popupHtml);
+      });
+
+      if (latlngs.length > 1) {
+        L.polyline(latlngs, { color: '#3B82F6', weight: 3, opacity: 0.5, dashArray: '8,8' }).addTo(trackingMap);
+      }
+
+      // Vehicle marker
+      if (vehicleLocation && vehicleLocation.lat && vehicleLocation.lng) {
+        const vl = [parseFloat(vehicleLocation.lat), parseFloat(vehicleLocation.lng)];
+        bounds.push(vl);
+        const truckIcon = L.divIcon({
+          className: '',
+          html: '<div style="font-size:1.5rem;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.3));">🚛</div>',
+          iconSize: [32, 32], iconAnchor: [16, 16],
+        });
+        vehicleMarker = L.marker(vl, { icon: truckIcon }).addTo(trackingMap)
+          .bindPopup(`<strong>🚛 ${v ? v.immatriculation : 'Camion'}</strong><br>Position actuelle du véhicule`);
+      }
+
+      // Current stop highlight
+      if (fleetData.currentStop && fleetData.currentStop.lat && fleetData.currentStop.lng) {
+        const cl = [parseFloat(fleetData.currentStop.lat), parseFloat(fleetData.currentStop.lng)];
+        if (!bounds.some(b => b[0] === cl[0] && b[1] === cl[1])) bounds.push(cl);
+      }
+
+      if (bounds.length) trackingMap.fitBounds(bounds, { padding: [50, 50] });
+    }
+
+    function connectTrackingSocket(tn) {
+      if (trackingSocket) { trackingSocket.disconnect(); }
+      const wsUrl = window.API_URL ? window.API_URL.replace('/api', '') : (location.hostname === 'localhost' ? 'http://localhost:5000' : '');
+      trackingSocket = io(wsUrl);
+      trackingSocket.emit('join:parcel', tn);
+      trackingSocket.on('delivery:locationUpdate', (data) => {
+        if (data.location && trackingMap) {
+          const lat = parseFloat(data.location.lat), lng = parseFloat(data.location.lng);
+          if (!isNaN(lat) && !isNaN(lng)) {
+            vehicleLocation = data.location;
+            if (vehicleMarker) {
+              vehicleMarker.setLatLng([lat, lng]);
+            } else {
+              const truckIcon = L.divIcon({
+                className: '',
+                html: '<div style="font-size:1.5rem;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.3));">🚛</div>',
+                iconSize: [32, 32], iconAnchor: [16, 16],
+              });
+              vehicleMarker = L.marker([lat, lng], { icon: truckIcon }).addTo(trackingMap)
+                .bindPopup('<strong>🚛 Véhicule</strong><br>Position actuelle');
+            }
+            // Update location text
+            const locEl = document.querySelector('.fleet-header + div');
+            if (locEl && locEl.textContent.includes('Dernière position')) {
+              locEl.textContent = '📍 Dernière position: ' + lat.toFixed(4) + ', ' + lng.toFixed(4);
+            }
+          }
+        }
+      });
+      trackingSocket.on('fleet:locationUpdate', (data) => {
+        if (data.location && trackingMap) {
+          const lat = parseFloat(data.location.lat), lng = parseFloat(data.location.lng);
+          if (!isNaN(lat) && !isNaN(lng)) {
+            vehicleLocation = data.location;
+            if (vehicleMarker) vehicleMarker.setLatLng([lat, lng]);
+          }
+        }
+      });
+      trackingSocket.on('stop:completed', (data) => {
+        trackParcel();
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "smtn",
+  "version": "1.0.0",
+  "description": "SMTN — Smart Delivery Management",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "nodemon backend/server.js",
+    "postinstall": "cd backend && npm install"
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}
